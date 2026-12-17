@@ -1,0 +1,10 @@
+{
+  "name": "boardcheck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build:catalog": "node tools/build-catalog.mjs",
+    "start": "node tools/serve.mjs"
+  }
+}

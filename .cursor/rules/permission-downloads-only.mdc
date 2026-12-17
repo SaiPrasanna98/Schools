@@ -1,0 +1,10 @@
+---
+description: Confine access to C:\Downloads; never use Users\vinod paths without permission
+alwaysApply: true
+---
+
+# Workspace boundary — C:\Downloads only
+
+- Prefer **`C:\Downloads`** for all project work and artifacts.
+- Do **not** read, list, search, write, or run commands under **`C:\Users\vinod`** unless the user explicitly approves the exact path and reason.
+- Never treat tooling warnings that mention `C:\Users\vinod\...` as permission to open those paths.

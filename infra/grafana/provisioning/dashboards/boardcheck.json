@@ -1,0 +1,28 @@
+{
+  "title": "BoardCheck",
+  "uid": "boardcheck",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Health checks",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "targets": [{ "expr": "boardcheck_health_checks_total", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "HTTP requests",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "targets": [{ "expr": "boardcheck_http_requests_total", "refId": "A" }]
+    },
+    {
+      "type": "logs",
+      "title": "API log",
+      "datasource": "Loki",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 6 },
+      "targets": [{ "expr": "{job=\"boardcheck\"}", "refId": "A" }]
+    }
+  ]
+}

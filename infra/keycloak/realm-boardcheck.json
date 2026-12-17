@@ -1,0 +1,43 @@
+{
+  "realm": "boardcheck",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "family", "description": "Parent or student" },
+      { "name": "reviewer", "description": "Confirms extracted school facts" },
+      { "name": "admin", "description": "Manages schools and schedules" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "boardcheck-api",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "boardcheck-api-secret",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8088/*"],
+      "webOrigins": ["http://localhost:8088"]
+    }
+  ],
+  "users": [
+    {
+      "username": "family",
+      "enabled": true,
+      "email": "family@boardcheck.local",
+      "emailVerified": true,
+      "firstName": "Family",
+      "lastName": "User",
+      "credentials": [
+        { "type": "password", "value": "family", "temporary": false }
+      ],
+      "realmRoles": ["family"]
+    }
+  ]
+}

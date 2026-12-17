@@ -1,0 +1,168 @@
+# Local platform for TASK-005. HTTP on port 8088 so it can run without a certificate.
+# HTTPS with Let's Encrypt is TASK-009.
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_healthy
+    ports:
+      - "8088:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  web:
+    build: ./services/web
+    environment:
+      NODE_ENV: production
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/boardcheck/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_ID: boardcheck-api
+      KEYCLOAK_CLIENT_SECRET: boardcheck-api-secret
+      DATABASE_URL: postgresql://boardcheck:boardcheck@postgres:5432/boardcheck
+      VALKEY_URL: redis://valkey:6379/0
+      CATALOG_JSON: /app/catalog.json
+      SEARXNG_BASE_URL: http://searxng:8080
+      BOARDCHECK_LIVE_DISCOVERY: "1"
+    volumes:
+      - boardcheck-logs:/app/var/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+      searxng:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: boardcheck
+      POSTGRES_PASSWORD: boardcheck
+      POSTGRES_DB: boardcheck
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - boardcheck-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boardcheck -d boardcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: boardcheck
+      KC_DB_PASSWORD: boardcheck
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_ENABLED: "true"
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/keycloak/realm-boardcheck.json:/opt/keycloak/data/import/realm-boardcheck.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q '200' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+
+  # Free self-hosted search used by discover_schools (no Tavily).
+  searxng:
+    image: searxng/searxng:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./infra/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    command: ["celery", "-A", "app.celery_app.celery", "worker", "--loglevel=info"]
+    environment:
+      DATABASE_URL: postgresql://boardcheck:boardcheck@postgres:5432/boardcheck
+      VALKEY_URL: redis://valkey:6379/0
+      CATALOG_JSON: /app/catalog.json
+    volumes:
+      - boardcheck-logs:/app/var/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+
+  beat:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    command: ["celery", "-A", "app.celery_app.celery", "beat", "--loglevel=info"]
+    environment:
+      DATABASE_URL: postgresql://boardcheck:boardcheck@postgres:5432/boardcheck
+      VALKEY_URL: redis://valkey:6379/0
+    depends_on:
+      valkey:
+        condition: service_started
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes:
+      - ./infra/loki/config.yml:/etc/loki/config.yml:ro
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./infra/promtail/config.yml:/etc/promtail/config.yml:ro
+      - boardcheck-logs:/var/log/boardcheck:ro
+    depends_on:
+      loki:
+        condition: service_started
+
+volumes:
+  boardcheck-pg:
+  boardcheck-logs:

@@ -1,0 +1,13 @@
+{
+  "results": {
+    "bindings": [
+      {
+        "school": { "value": "http://www.wikidata.org/entity/Q9" },
+        "schoolLabel": { "value": "Cedar Ridge Boarding School" },
+        "city": { "value": "Burlington" },
+        "state": { "value": "VT" },
+        "website": { "value": "https://example.edu/cedar-ridge" }
+      }
+    ]
+  }
+}
